@@ -50,8 +50,9 @@ const G = 12;                 // gravity, m/s² (a little heavier than real, so 
 const CAM_H = 4;              // camera height, m (just above and behind the rider)
 const Z_NEAR = 8;             // ground distance seen at the bottom edge of the screen
 const Z_FAR = 150;            // draw distance
-const LAUNCH_EL = 8 * DEG;    // bow elevation
-const V_MIN = 20, V_MAX = 52; // arrow speed at no draw / full draw
+const V_MIN = 45, V_MAX = 90; // arrow speed at no draw / full draw
+const AIM_Y = 0.6;            // arrows fly flat at this height, through every animal's body
+const FLAT_RANGE = 110;       // beyond this the arrow drops into the grass
 const MAX_YAW = 32 * DEG;     // how far left/right you can aim
 const STRIDE = 0.62;          // seconds per gallop stride
 const BEATS = [0, 0.12, 0.24];// hoofbeats in a stride; then the horse is airborne
@@ -310,7 +311,7 @@ const wob = { yaw: 0, el: 0 };
 
 let mode = 'menu';
 let gt = 0, travel = 0, horseSpeed = 6.5;
-let animals = [], arrows = [], decor = [], parts = [], texts = [], marks = [];
+let animals = [], arrows = [], decor = [], parts = [], texts = [];
 let score = 0, best = store.get('steppe.best', 0), quiver = QUIVER_START, level = 1;
 let kills = 0, shots = 0, hits = 0, combo = 0, maxCombo = 0, longest = 0;
 let P, spawnT = 1, endT = 0, banner = null, overReady = false, steadyTip = 0;
@@ -336,7 +337,7 @@ function resetGame() {
   score = 0; quiver = QUIVER_START; level = 1; kills = 0; shots = 0; hits = 0;
   combo = 0; maxCombo = 0; longest = 0; endT = 0; banner = null;
   P = params(1); horseSpeed = P.horse; spawnT = 1.2;
-  animals = []; arrows = []; parts = []; texts = []; marks = [];
+  animals = []; arrows = []; parts = []; texts = [];
   aim.active = false; aim.pull = 0; aim.nocked = true; aim.reload = 0;
   steadyTip = store.get('steppe.steadyTip', 0);
 }
@@ -375,7 +376,7 @@ function spawnAnimal(type, o = {}) {
   const speed = sp.speed * rand(0.85, 1.15) * (type === 'sheep' ? 1 : P.speed);
   animals.push({
     type, x, z, vx: dir * speed, vz: rand(sp.vz[0], sp.vz[1]), face: dir,
-    alt: sp.fly ? rand(4, 7) : 0, baseAlt: 0, ph: Math.random(), t: 0, seed: rand(0, 10),
+    alt: sp.fly ? rand(0.8, 1.0) : 0, baseAlt: 0, ph: Math.random(), t: 0, seed: rand(0, 10),
     state: 'alive', fall: 0, alpha: 1, entered: false, hit: null, graze: Math.random() < 0.5,
   });
   const a = animals[animals.length - 1];
@@ -453,29 +454,37 @@ const toScreen = (p, pose) => ({ x: pose.ox + p.x * pose.u, y: pose.oy + p.y * p
 function launch() {
   const pose = riderPose();
   const b = toScreen(pose.B, pose);
-  const y0 = 2.4;
-  const z0 = clamp((cam.y - y0) * F / Math.max(20, b.y - HZ), 3, 14);
+  // start the arrow at the point in the world that sits under the bow on screen
+  const z0 = clamp((cam.y - AIM_Y) * F / Math.max(20, b.y - HZ), 6, 30);
   const x0 = cam.x + (b.x - W / 2) * z0 / F;
-  const v = Math.sqrt(lerp(V_MIN * V_MIN, V_MAX * V_MAX, aim.pull));
-  const yaw = aim.yaw + wob.yaw, el = LAUNCH_EL + wob.el;
-  return {
-    x: x0, y: y0, z: z0,
-    vx: v * Math.cos(el) * Math.sin(yaw), vy: v * Math.sin(el), vz: v * Math.cos(el) * Math.cos(yaw),
-  };
+  const v = lerp(V_MIN, V_MAX, aim.pull);
+  const yaw = aim.yaw + wob.yaw;
+  return { x: x0, y: AIM_Y, z: z0, vx: v * Math.sin(yaw), vy: 0, vz: v * Math.cos(yaw) };
 }
-const flightTime = L => (L.vy + Math.sqrt(L.vy * L.vy + 2 * G * L.y)) / G;
-// time at which the arrow drops through body height, where the reticle is drawn
-const AIM_Y = 0.8;
-const aimTime = L => (L.vy + Math.sqrt(Math.max(0, L.vy * L.vy + 2 * G * (L.y - AIM_Y)))) / G;
+
+// The first animal this shot would hit if fired now, allowing for how everything moves.
+function predictHit(L) {
+  let best = null;
+  for (const an of animals) {
+    if (an.state !== 'alive') continue;
+    const b = SP[an.type].box;
+    if (AIM_Y < an.alt + b.y0 * SIZE || AIM_Y > an.alt + b.y1 * SIZE) continue;
+    const still = an.type === 'sheep' && an.graze;
+    const rel = L.vz - ((still ? 0 : an.vz) - horseSpeed);
+    if (rel <= 0) continue;
+    const t = (an.z - L.z) / rel;
+    if (t <= 0 || L.z + L.vz * t > FLAT_RANGE) continue;
+    const ax = an.x + (still ? 0 : an.vx) * t;
+    if (Math.abs(L.x + L.vx * t - ax) < b.hx * SIZE * 0.85 && (!best || t < best.t)) best = { an, t };
+  }
+  return best;
+}
 
 function fire() {
   const L = launch();
   const steady = aim.steady >= 0.5;
   quiver--; shots++;
   arrows.push({ ...L, state: 'fly', t: 0, steady });
-  // ground marker where the arrow is due to land (moves with the ground)
-  const tl = aimTime(L);
-  marks.push({ x: L.x + L.vx * tl, z: L.z + L.vz * tl + horseSpeed * tl, t: 0, max: tl + 0.3, steady });
   Sound.twang(aim.pull);
   buzz(12);
   if (steady) {
@@ -581,8 +590,6 @@ function update(dt) {
   updateAnimals(dt);
   updateArrows(dt);
 
-  for (const m of marks) { m.t += dt; m.z -= horseSpeed * dt; }
-  marks = marks.filter(m => m.t < m.max);
 
   for (const p of parts) {
     p.life += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
@@ -643,7 +650,7 @@ function updateAnimals(dt) {
       if (a.type === 'sheep' && a.state === 'alive' && Math.random() < dt * 0.3) a.graze = !a.graze;
       let vz = a.vz;
       if (a.type === 'hare') vz += 3.2 * Math.sin(a.t * 3 + a.seed);
-      if (a.type === 'crane') a.alt = a.baseAlt + 0.4 * Math.sin(a.t * 1.6 + a.seed);
+      if (a.type === 'crane') a.alt = a.baseAlt + 0.06 * Math.sin(a.t * 1.6 + a.seed);
       const mv = a.type === 'sheep' && a.graze && a.state === 'alive' ? 0 : 1;
       a.x += a.vx * dt * mv;
       a.z += (vz * mv - horseSpeed) * dt;
@@ -678,7 +685,7 @@ function updateArrows(dt) {
       a.t += dt;
       const N = 6, h = dt / N;
       for (let i = 0; i < N && a.state === 'fly'; i++) {
-        a.vy -= G * h;
+        if (a.z > FLAT_RANGE) a.vy -= G * h;
         a.x += a.vx * h; a.y += a.vy * h; a.z += a.vz * h;
         for (const an of animals) {
           if ((an.state === 'alive' || an.state === 'flee') && hitTest(an, a)) {
@@ -716,7 +723,6 @@ function render() {
   // world objects, far to near
   const list = [];
   for (const d of decor) if (d.z > 6 && d.z < Z_FAR) list.push({ z: d.z, d, f: drawDecor });
-  for (const m of marks) if (m.z > 6) list.push({ z: m.z + 0.5, d: m, f: drawMark });
   for (const a of animals) list.push({ z: a.z, d: a, f: drawAnimal });
   for (const a of arrows) if (a.z > 2.5) list.push({ z: a.z - 0.3, d: a, f: drawArrow });
   list.sort((p, q) => q.z - p.z);
@@ -841,17 +847,6 @@ function drawDecor(d) {
     }
   }
   ctx.restore();
-}
-
-function drawMark(m) {
-  const p = proj(m.x, AIM_Y, m.z);
-  const k = 1 - m.t / m.max;
-  const rx = Math.max(7, 0.55 * p.s), ry = rx;
-  ctx.globalAlpha = 0.6 * k * farFade(m.z);
-  ctx.strokeStyle = m.steady ? '#ffd23f' : '#ffffff';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, TAU); ctx.stroke();
-  ctx.globalAlpha = 1;
 }
 
 /* ------------------------------------------------------------- arrows */
@@ -1201,8 +1196,8 @@ function drawRider(pose) {
   const drawLen = 34 + 84 * pull;
   let dir = { x: 0, y: -1 };
   if (aim.active && aim.nocked) {
-    const L = launch(), tl = Math.min(0.12, flightTime(L));
-    const p = proj(L.x + L.vx * tl, L.y + L.vy * tl - 0.5 * G * tl * tl, L.z + L.vz * tl);
+    const L = launch(), tl = 0.12;
+    const p = proj(L.x + L.vx * tl, L.y, L.z + L.vz * tl);
     const bs = toScreen(B, pose);
     const vx = p.x - bs.x, vy = p.y - bs.y, m = Math.hypot(vx, vy);
     if (m > 1) dir = { x: vx / m, y: vy / m };
@@ -1259,35 +1254,34 @@ function drawAim() {
   ctx.restore();
   if (!aim.nocked || aim.pull < 0.04) return;
 
-  const L = launch(), tl = aimTime(L);
-  const n = 24;
-  for (let i = 1; i <= n; i++) {
-    const t = tl * i / n;
-    const z = L.z + L.vz * t + horseSpeed * t;
-    if (z < 8) continue;
-    const p = proj(L.x + L.vx * t, L.y + L.vy * t - 0.5 * G * t * t, z);
-    ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.55 * i / n})`;
-    dot(ctx, p.x, p.y, clamp(0.08 * p.s, 1.6, 4));
-  }
-  const lz = L.z + L.vz * tl + horseSpeed * tl, lx = L.x + L.vx * tl;
-  const g = proj(lx, 0, lz);
-  ctx.fillStyle = 'rgba(20,50,20,0.3)';
-  ell(ctx, g.x, g.y, Math.max(6, 0.5 * g.s), Math.max(2, 0.12 * g.s));
-  const p = proj(lx, AIM_Y, lz);
-  const rx = Math.max(10, 0.6 * p.s), ry = rx;
+  const L = launch();
+  const lock = predictHit(L);
   const st = aim.steady;
-  const col = st >= 0.5 ? '#ffd23f' : '#ffffff';
-  if (st > 0) {
-    ctx.fillStyle = `rgba(255,210,63,${0.35 * st})`;
-    ell(ctx, p.x, p.y, rx * (1.5 + 0.3 * st), ry * (1.5 + 0.3 * st));
+  const tStop = lock ? lock.t : (FLAT_RANGE - L.z) / L.vz;
+  const col = lock ? (lock.an.type === 'sheep' ? '#ff6b6b' : '#7dff8a') : st >= 0.5 ? '#ffd23f' : '#ffffff';
+  // straight sight line, ending where the arrow meets the target
+  const n = 26;
+  let end = null;
+  for (let i = 1; i <= n; i++) {
+    const t = tStop * i / n;
+    end = proj(L.x + L.vx * t, AIM_Y, L.z + L.vz * t);
+    ctx.globalAlpha = 0.95 - 0.5 * i / n;
+    ctx.fillStyle = INK; dot(ctx, end.x, end.y, clamp(0.09 * end.s, 1.6, 4.5) + 1.2);
+    ctx.fillStyle = col; dot(ctx, end.x, end.y, clamp(0.09 * end.s, 1.6, 4.5));
   }
-  ctx.strokeStyle = INK; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = col; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, TAU); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(p.x - rx * 1.4, p.y); ctx.lineTo(p.x - rx * 0.5, p.y); ctx.moveTo(p.x + rx * 0.5, p.y); ctx.lineTo(p.x + rx * 1.4, p.y); ctx.stroke();
-  txt(Math.round(lz) + ' m', p.x, p.y + ry + 13, 13, col);
-  if (st >= 0.5) txt('STEADY', p.x, p.y - ry - 12, 12, '#ffd23f');
+  ctx.globalAlpha = 1;
+  if (lock) {
+    // ring on the animal you're lined up with
+    const an = lock.an, b = SP[an.type].box;
+    const p = proj(an.x, an.alt + (b.y0 + b.y1) * 0.5 * SIZE, an.z);
+    const r = Math.max(14, b.hx * SIZE * p.s * 0.95) * (1 + 0.06 * Math.sin(gt * 14));
+    ctx.strokeStyle = INK; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.stroke();
+    txt(an.type === 'sheep' ? 'SHEEP!' : Math.round(an.z) + ' m', p.x, p.y + r + 12, 13, col);
+  }
+  if (st >= 0.5 && end) txt('STEADY', end.x, end.y - 16, 12, '#ffd23f');
 }
 
 /* ----------------------------------------------------------- effects */
@@ -1483,7 +1477,7 @@ function resumeGame() {
 function toMenu() {
   mode = 'menu';
   Sound.music(false);
-  arrows = []; texts = []; marks = []; banner = null;
+  arrows = []; texts = []; banner = null;
   aim.active = false; aim.pull = 0; aim.nocked = true;
   show(ui.pause, false); show(ui.over, false); show(ui.menu, true);
   ui.btnPause.classList.add('hidden');
@@ -1585,7 +1579,7 @@ $('menuBest').textContent = best;
 
 // ?debug exposes a few internals for testing in the console
 if (/[?&]debug\b/.test(location.search)) {
-  window.steppe = { get animals() { return animals; }, get arrows() { return arrows; }, aim, cam, spawnAnimal, launch, flightTime,
+  window.steppe = { get animals() { return animals; }, get arrows() { return arrows; }, aim, cam, spawnAnimal, launch, predictHit,
     get score() { return score; }, set quiver(v) { quiver = v; }, get horseSpeed() { return horseSpeed; } };
 }
 

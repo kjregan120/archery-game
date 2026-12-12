@@ -206,6 +206,7 @@ h2 { font-size: 32px; font-weight: 900; letter-spacing: 2px; }
 }
 .ico.gold { background: var(--gold); color: var(--ink); }
 .how b.g { color: #c98a00; }
+.how b.ok { color: #2e9e45; }
 
 .bestiary {
   margin-top: 12px;

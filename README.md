@@ -6,8 +6,8 @@ You ride a galloping horse across the grasslands. Deer, gazelles, hares, wolves 
 
 ## How to play
 
-- **Drag down** anywhere to draw the bow. The further you pull, the further the arrow flies. **Drag sideways** to aim left or right, slingshot style.
-- **Let go** to shoot. While you draw, a dotted arc and a ring show where the arrow will be when it reaches body height. Animals keep moving, so lead them.
+- **Drag down** anywhere to draw the bow. **Drag sideways** to aim left or right, slingshot style. The further you pull, the faster the arrow flies, so you need less lead.
+- **Let go** to shoot. Arrows fly straight and flat at body height. While you draw, a dotted sight line shows the shot. It turns **green** and rings the animal when you're lined up to hit, allowing for how fast it's running (red means a sheep).
 - **Ride the rhythm.** The gallop shakes your aim. After the three hoofbeats the horse is briefly airborne and your aim steadies: the ring and the meter in the bottom right turn **gold**. Shoot then for a **steady shot ×2**. (Mounted archers really were trained to release in that airborne moment.)
 - **Every hit gives your arrow back.** Cranes give two. Misses cost an arrow, and the game ends when your quiver is empty.
 - **Long shots score more**, up to about double at 80 m, and **hit streaks** multiply your points up to ×4.
@@ -18,7 +18,7 @@ You ride a galloping horse across the grasslands. Deer, gazelles, hares, wolves 
 | Red deer | 10 | level 1 |
 | Gazelle | 15 | level 1 |
 | Hare (zigzags) | 25 | level 2 |
-| Crane (flies) | 30, +2 arrows | level 3 |
+| Crane (flies low) | 30, +2 arrows | level 3 |
 | Sheep | lose 2 arrows | level 3 |
 | Wolf | 20 | level 4 |
 
@@ -32,7 +32,7 @@ Open `index.html`, or serve the folder with any static server (for example `pyth
 
 On a phone held sideways the game asks you to turn it upright. Added to the home screen, it opens full screen in portrait (`manifest.webmanifest`).
 
-Add `?debug` to the URL to expose `window.steppe` (animals, aim, launch maths) for testing in the console.
+Add `?debug` to the URL to expose `window.steppe` (animals, aim, shot prediction) for testing in the console.
 
 ## Files
 

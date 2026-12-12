@@ -1,27 +1,82 @@
 <!DOCTYPE html>
-<html>
-    <head>
-       <title>Archery Game</title>
-       <meta name="viewport" content="width=device-width, initial-scale=1" >
-       <meta charset="utf-8">
-       <link rel="stylesheet" href="css/style.css">
-       <script type="text/javascript" src="js/main.js"></script>
-    </head>
-    <body>
-        <div id="mainContainer">
-        <canvas id="myCanvas"></canvas>
-        <canvas id="animCanvas"></canvas>
-        <h1 id="score">0</h1>
-        <div id="showPoint">
-            <div id="timerDiv"></div>
-            <p id="arrs">&uarr;</p><span class="u">&uarr; +4</span>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1d2452">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Horseback archery on the open steppe. Draw, wait for the gallop to go quiet, and loose.">
+  <title>Steppe Archer</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game"></canvas>
 
-        </div>
-        <div id="startMenu">
-            <h1 id="title"><span style="font-size:60px">A</span>RCHERY<br><span style="font-size:60px">G</span>AME</h1>
-            <button>TAP TO START</button>
-            <h2><span id="best">0</span><br>Best</h2>
-        </div>
+    <div id="hudButtons">
+      <button id="btnMute" class="icon-btn" aria-label="Toggle sound"></button>
+      <button id="btnPause" class="icon-btn hidden" aria-label="Pause">
+        <svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="currentColor"/></svg>
+      </button>
     </div>
-    </body>
+
+    <div id="menu" class="overlay show">
+      <div class="card">
+        <div class="ribbon"></div>
+        <h1 class="logo"><span class="l1">STEPPE</span><span class="l2">ARCHER</span></h1>
+        <p class="tag">Ride the grasslands. Hunt from the saddle.</p>
+        <button id="btnPlay" class="big-btn">RIDE OUT</button>
+        <div class="best">BEST <b id="menuBest">0</b></div>
+        <ul class="how">
+          <li><i class="ico">1</i><span><b>Drag down</b> anywhere to draw the bow. Drag sideways to aim.</span></li>
+          <li><i class="ico">2</i><span><b>Let go</b> to shoot. The dotted arc shows where the arrow will land.</span></li>
+          <li><i class="ico gold">★</i><span>The horse bounces. Release when the ring turns <b class="g">gold</b>, between hoofbeats, for a <b>steady shot ×2</b>.</span></li>
+          <li><i class="ico">↺</i><span>Every hit gives your arrow back. Long shots and hit streaks score more.</span></li>
+        </ul>
+        <div class="bestiary" id="bestiary"></div>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay">
+      <div class="card">
+        <div class="ribbon"></div>
+        <h2>RESTING</h2>
+        <button id="btnResume" class="big-btn">RIDE ON</button>
+        <button id="btnQuit" class="small-btn">Back to camp</button>
+      </div>
+    </div>
+
+    <div id="over" class="overlay">
+      <div class="card">
+        <div class="ribbon"></div>
+        <h2>QUIVER EMPTY</h2>
+        <div id="newBest" class="badge hidden">NEW BEST!</div>
+        <div class="final" id="finalScore">0</div>
+        <div class="stats">
+          <div><b id="stHunted">0</b><span>Hunted</span></div>
+          <div><b id="stAcc">0%</b><span>Accuracy</span></div>
+          <div><b id="stLong">0 m</b><span>Longest shot</span></div>
+          <div><b id="stCombo">0</b><span>Best streak</span></div>
+        </div>
+        <button id="btnAgain" class="big-btn">RIDE AGAIN</button>
+        <button id="btnMenu" class="small-btn">Back to camp</button>
+      </div>
+    </div>
+
+    <div id="rotate" class="overlay">
+      <div class="card">
+        <svg class="phone" viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="43" r="2.5" fill="currentColor"/><path d="M50 52a20 20 0 0 1-30 4" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="M18 50l2 6 6-2" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h2>TURN UPRIGHT</h2>
+        <p class="tag">Steppe Archer plays in portrait. Rotate your phone to ride.</p>
+      </div>
+    </div>
+
+    <div id="safeProbe"></div>
+  </div>
+  <script src="js/main.js"></script>
+</body>
 </html>

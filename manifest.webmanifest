@@ -1,0 +1,10 @@
+{
+  "name": "Steppe Archer",
+  "short_name": "Steppe Archer",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#141b3c",
+  "theme_color": "#1d2452",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -9,6 +9,21 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="Horseback archery on the open steppe. Draw, wait for the gallop to go quiet, and loose.">
   <title>Steppe Archer</title>
+  <!-- Google tag (gtag.js): the same property as zerosparse.com. Loads only on
+       zerosparse.com (not the local dev server), and not when the browser
+       sends Global Privacy Control. -->
+  <script>
+    if (/(^|\.)zerosparse\.com$/.test(location.hostname) && !navigator.globalPrivacyControl) {
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){ dataLayer.push(arguments); }
+      var gaScript = document.createElement('script');
+      gaScript.async = true;
+      gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-NJRPMQ0YSF';
+      document.head.appendChild(gaScript);
+      gtag('js', new Date());
+      gtag('config', 'G-NJRPMQ0YSF');
+    }
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="css/style.css">
